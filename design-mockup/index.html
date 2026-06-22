@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Timeline</title>
+<script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#09090b;--surface:#111113;--surface2:#18181b;--surface3:#1e1e22;
+  --border:rgba(255,255,255,.06);--border2:rgba(255,255,255,.1);--border3:rgba(255,255,255,.15);
+  --t1:#fafafa;--t2:#a1a1aa;--t3:#52525b;--t4:#3f3f46;
+  --accent:#818cf8;--accent-dim:rgba(129,140,248,.1);--accent-glow:rgba(129,140,248,.15);
+  --red:#f87171;--red-dim:rgba(248,113,113,.1);
+  --orange:#fb923c;--orange-dim:rgba(251,146,60,.1);
+  --yellow:#fbbf24;--yellow-dim:rgba(251,191,36,.1);
+  --green:#4ade80;--green-dim:rgba(74,222,128,.1);
+  --blue:#60a5fa;--blue-dim:rgba(96,165,250,.1);
+  --purple:#a78bfa;--purple-dim:rgba(167,139,250,.1);
+  --radius:8px;--radius-lg:12px;--radius-xl:16px;
+  --font:'Inter',-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif;
+  --shadow:0 2px 8px rgba(0,0,0,.3);
+  --shadow-lg:0 8px 32px rgba(0,0,0,.5);
+  --ease:cubic-bezier(.32,.72,0,1);
+}
+html{font-size:14px;-webkit-font-smoothing:antialiased}
+body{font-family:var(--font);background:var(--bg);color:var(--t1);height:100vh;overflow:hidden;user-select:none}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.08);border-radius:2px}
+::-webkit-scrollbar-track{background:transparent}
+button{font-family:var(--font)}
+input,textarea,select{font-family:var(--font)}
+
+#app{height:100vh;display:flex;flex-direction:column;position:relative}
+
+/* ===== Page Transitions ===== */
+.page-enter-active{animation:pageIn .3s var(--ease)}
+.page-leave-active{animation:pageOut .2s var(--ease)}
+@keyframes pageIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes pageOut{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-8px)}}
+
+/* ===== TOP BAR ===== */
+.topbar{
+  display:flex;align-items:center;padding:10px 20px;
+  border-bottom:1px solid var(--border);flex-shrink:0;gap:12px;z-index:10;
+  background:var(--bg);
+}
+.topbar-brand{font-size:15px;font-weight:700;letter-spacing:-.03em;display:flex;align-items:center;gap:8px}
+.topbar-brand .dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.topbar-center{display:flex;align-items:center;gap:4px;margin:0 auto}
+.topbar-center .week-label{font-size:13px;color:var(--t2);font-weight:500;min-width:50px;text-align:center}
+.nav-btn{
+  background:none;border:1px solid var(--border);color:var(--t3);
+  width:28px;height:28px;border-radius:6px;cursor:pointer;font-size:14px;
+  display:flex;align-items:center;justify-content:center;transition:all .15s;
+}
+.nav-btn:hover{border-color:var(--border2);color:var(--t1);background:var(--surface)}
+.topbar-right{display:flex;align-items:center;gap:4px}
+.icon-btn{
+  background:none;border:none;color:var(--t3);width:32px;height:32px;
+  border-radius:6px;cursor:pointer;font-size:15px;
+  display:flex;align-items:center;justify-content:center;transition:all .15s;
+}
+.icon-btn:hover{background:var(--surface);color:var(--t1)}
+.add-btn{
+  background:var(--accent);border:none;color:#fff;
+  padding:6px 14px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:500;
+  display:flex;align-items:center;gap:5px;transition:all .15s;
+}
+.add-btn:hover{background:#6d78e8}
+.add-btn .plus{font-size:16px;font-weight:300}
+
+/* ===== TODAY PANEL (above timeline) ===== */
+.today-panel{
+  flex-shrink:0;border-bottom:1px solid var(--border);
+  padding:12px 20px;background:var(--surface);
+  max-height:200px;overflow-y:auto;
+  transition:max-height .3s var(--ease),padding .3s;
+}
+.today-panel.collapsed{max-height:36px;overflow:hidden;padding:8px 20px}
+.today-panel-header{
+  display:flex;align-items:center;gap:8px;margin-bottom:8px;cursor:pointer;
+}
+.today-panel-header h3{font-size:13px;font-weight:600;color:var(--t2)}
+.today-panel-header .toggle{font-size:10px;color:var(--t4);transition:transform .2s}
+.today-panel.collapsed .toggle{transform:rotate(-90deg)}
+.today-panel-header .count{
+  font-size:11px;color:var(--t3);background:rgba(255,255,255,.04);
+  padding:1px 7px;border-radius:10px;
+}
+.today-groups{display:flex;gap:16px;flex-wrap:wrap}
+.today-group{min-width:200px}
+.today-group-title{
+  font-size:11px;font-weight:600;color:var(--t3);
+  margin-bottom:6px;display:flex;align-items:center;gap:6px;
+  cursor:pointer;
+}
+.today-group-title:hover{color:var(--t2)}
+.today-group-title .proj-dot{width:6px;height:6px;border-radius:50%}
+.today-mini-task{
+  display:flex;align-items:center;gap:6px;
+  padding:4px 8px;border-radius:5px;font-size:12px;
+  color:var(--t3);cursor:pointer;transition:all .15s;
+  margin-bottom:2px;
+}
+.today-mini-task:hover{background:rgba(255,255,255,.04);color:var(--t1)}
+.today-mini-task .mini-dot{width:5px;height:5px;border-radius:50%;flex-shrink:0}
+.today-mini-task .mini-dot.s-todo{background:var(--t4)}
+.today-mini-task .mini-dot.s-doing{background:var(--accent)}
+.today-mini-task .mini-dot.s-done{background:var(--green)}
+.today-mini-task .mini-dot.s-delay{background:var(--red)}
+.today-mini-task .mini-time{font-size:10px;color:var(--t4);margin-left:auto;font-variant-numeric:tabular-nums}
+.today-mini-task.done{opacity:.4;text-decoration:line-through}
+
+/* ===== TIMELINE ===== */
+.timeline-wrap{flex:1;overflow:hidden;position:relative;cursor:grab}
+.timeline-wrap.dragging{cursor:grabbing}
+.timeline-scroll{
+  height:100%;display:flex;align-items:stretch;
+  padding:0 calc(50vw - 150px);min-width:max-content;
+  will-change:transform;
+}
+.axis{
+  position:absolute;left:0;right:0;top:50%;height:1px;
+  background:linear-gradient(90deg,transparent 0%,var(--border2) 5%,var(--border2) 95%,transparent);
+  z-index:2;pointer-events:none;
+}
+
+/* Day Column */
+.day-col{
+  position:relative;width:300px;min-width:300px;flex-shrink:0;
+  display:flex;flex-direction:column;align-items:center;
+}
+.day-col.past{opacity:.18}
+.day-col.past .task-card{pointer-events:auto;cursor:pointer}
+.today-glow{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:180px;height:180px;border-radius:50%;
+  background:radial-gradient(circle,rgba(129,140,248,.05) 0%,transparent 70%);
+  pointer-events:none;z-index:0;
+}
+
+/* Zones */
+.zone{flex:1;width:100%;display:flex;flex-direction:column;padding:0 14px;position:relative}
+.zone-am{justify-content:flex-end;padding-bottom:20px}
+.zone-pm{justify-content:flex-start;padding-top:20px}
+.zone-label{
+  position:absolute;font-size:9px;font-weight:600;
+  letter-spacing:.12em;color:var(--t4);
+}
+.zone-am .zone-label{top:12px;left:50%;transform:translateX(-50%)}
+.zone-pm .zone-label{bottom:12px;left:50%;transform:translateX(-50%)}
+
+/* Task stack */
+.task-stack{display:flex;flex-direction:column;gap:5px;width:100%;align-items:center}
+.zone-am .task-stack{flex-direction:column-reverse}
+.connector{width:1px;background:var(--border);flex-shrink:0;height:16px;align-self:center}
+.has-tasks .connector{background:var(--t4)}
+.day-empty{flex:1}
+
+/* Task Card */
+.task-card{
+  width:244px;padding:10px 14px;background:var(--surface);
+  border:1px solid var(--border);border-radius:var(--radius);
+  cursor:pointer;transition:all .2s;position:relative;
+}
+.task-card:hover{background:var(--surface2);border-color:var(--border2);transform:translateY(-1px);box-shadow:var(--shadow)}
+.task-card.muted{opacity:.2;background:transparent;border-color:transparent}
+.task-card.muted:hover{opacity:.55;background:var(--surface);border-color:var(--border)}
+.task-card.top{
+  opacity:1;border-color:var(--border2);
+  background:linear-gradient(135deg,rgba(129,140,248,.05),var(--surface));
+  box-shadow:var(--shadow),0 0 0 1px rgba(129,140,248,.06);
+}
+.task-card.top::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:2px}
+.task-card.top.urg-high::before{background:var(--red)}
+.task-card.top.urg-medium::before{background:var(--orange)}
+.task-card.top.urg-low::before{background:var(--accent)}
+.task-card.done{opacity:.18}
+.task-card.done .card-title{text-decoration:line-through;color:var(--t4)}
+.task-card.done:hover{opacity:.45}
+
+.card-title{font-size:13px;font-weight:500;line-height:1.35;color:var(--t1);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.task-card.muted .card-title{color:var(--t3)}
+.card-bottom{display:flex;align-items:center;gap:6px;margin-top:6px}
+.card-time{font-size:11px;color:var(--t3);font-weight:500;font-variant-numeric:tabular-nums}
+.card-urg{font-size:10px;font-weight:600;padding:1px 6px;border-radius:3px}
+.card-urg.high{background:var(--red-dim);color:var(--red)}
+.card-urg.medium{background:var(--orange-dim);color:var(--orange)}
+.card-urg.low{background:var(--accent-dim);color:var(--accent)}
+.card-status{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.card-status.s-todo{background:var(--t4)}
+.card-status.s-doing{background:var(--accent);box-shadow:0 0 6px var(--accent-glow)}
+.card-status.s-done{background:var(--green)}
+.card-status.s-delay{background:var(--red)}
+.card-project-tag{
+  font-size:10px;color:var(--accent);cursor:pointer;
+  margin-left:auto;padding:1px 6px;border-radius:3px;
+  background:var(--accent-dim);transition:all .15s;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:80px;
+}
+.card-project-tag:hover{background:rgba(129,140,248,.2)}
+
+/* Date Node */
+.date-node{
+  position:relative;z-index:5;display:flex;flex-direction:column;
+  align-items:center;padding:6px 0;cursor:pointer;flex-shrink:0;
+}
+.date-dot{width:12px;height:12px;border-radius:50%;background:var(--surface);border:2px solid var(--t4);transition:all .2s}
+.day-col:hover .date-dot{border-color:var(--t2);transform:scale(1.2)}
+.date-dot.today{background:var(--accent);border-color:var(--accent);box-shadow:0 0 0 5px var(--accent-glow)}
+.date-dot.has-tasks{border-color:var(--t2)}
+.date-label{text-align:center;margin-top:4px;line-height:1.4}
+.date-num{font-size:20px;font-weight:700;color:var(--t1);letter-spacing:-.03em}
+.day-col.today .date-num{color:var(--accent)}
+.date-sub{font-size:10px;color:var(--t3);font-weight:500}
+.day-col.today .date-sub{color:var(--accent);opacity:.7}
+.date-today-tag{font-size:9px;font-weight:600;color:var(--accent);background:var(--accent-glow);padding:1px 6px;border-radius:4px;margin-top:2px}
+
+/* ===== SCROLL HINT ===== */
+.scroll-hint{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);font-size:11px;color:var(--t4);pointer-events:none;z-index:10}
+
+/* ===== MODAL OVERLAY ===== */
+.modal-mask{
+  position:fixed;inset:0;background:rgba(0,0,0,.55);backdrop-filter:blur(6px);
+  z-index:100;display:flex;align-items:center;justify-content:center;
+}
+.modal{
+  background:var(--surface2);border:1px solid var(--border2);
+  border-radius:var(--radius-xl);width:500px;max-height:85vh;
+  overflow-y:auto;box-shadow:var(--shadow-lg);
+}
+.modal-head{display:flex;align-items:center;justify-content:space-between;padding:18px 22px 14px;border-bottom:1px solid var(--border)}
+.modal-head h3{font-size:16px;font-weight:600}
+.modal-close{
+  width:28px;height:28px;border:none;background:transparent;color:var(--t3);
+  border-radius:6px;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;
+}
+.modal-close:hover{background:rgba(255,255,255,.06);color:var(--t1)}
+.modal-body{padding:16px 22px}
+.modal-foot{padding:14px 22px 20px;display:flex;justify-content:flex-end;gap:8px}
+
+/* Form */
+.form-group{margin-bottom:14px}
+.form-group label{display:block;font-size:12px;font-weight:500;color:var(--t2);margin-bottom:5px}
+.form-group input,.form-group textarea,.form-group select{
+  width:100%;background:var(--surface3);border:1px solid var(--border);
+  border-radius:6px;padding:8px 12px;color:var(--t1);font-size:13px;outline:none;transition:border-color .2s;
+}
+.form-group input:focus,.form-group textarea:focus,.form-group select:focus{border-color:var(--accent)}
+.form-group textarea{resize:vertical;min-height:60px}
+.form-group select{appearance:none;cursor:pointer}
+.form-row{display:flex;gap:12px}
+.form-row .form-group{flex:1}
+.btn{
+  display:inline-flex;align-items:center;gap:6px;padding:7px 16px;border-radius:6px;
+  border:1px solid var(--border);background:transparent;color:var(--t2);
+  font-size:13px;cursor:pointer;transition:all .15s;
+}
+.btn:hover{background:rgba(255,255,255,.04);border-color:var(--border2);color:var(--t1)}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-primary:hover{background:#6d78e8}
+.btn-danger{background:var(--red-dim);border-color:rgba(248,113,113,.2);color:var(--red)}
+.btn-danger:hover{background:rgba(248,113,113,.18)}
+
+/* Status pills */
+.status-pills{display:flex;gap:6px;flex-wrap:wrap}
+.status-pill{
+  padding:5px 14px;border-radius:20px;font-size:12px;cursor:pointer;
+  border:1px solid var(--border);background:transparent;color:var(--t3);transition:all .15s;
+}
+.status-pill:hover{border-color:var(--border2)}
+.status-pill.sel-todo{background:rgba(255,255,255,.06);color:var(--t1);border-color:var(--t3)}
+.status-pill.sel-doing{background:var(--accent-dim);color:var(--accent);border-color:var(--accent)}
+.status-pill.sel-done{background:var(--green-dim);color:var(--green);border-color:var(--green)}
+.status-pill.sel-delay{background:var(--red-dim);color:var(--red);border-color:var(--red)}
+
+/* Subtask list in project form */
+.subtask-list{margin-top:8px}
+.subtask-item{
+  display:flex;align-items:center;gap:8px;padding:6px 10px;
+  border:1px solid var(--border);border-radius:6px;margin-bottom:4px;font-size:12px;
+}
+.subtask-item input{flex:1;background:transparent;border:none;color:var(--t1);font-size:12px;outline:none}
+.subtask-remove{background:none;border:none;color:var(--t4);cursor:pointer;font-size:14px;padding:0 4px}
+.subtask-remove:hover{color:var(--red)}
+.add-subtask-btn{
+  display:flex;align-items:center;gap:4px;padding:5px 10px;
+  border:1px dashed var(--border);border-radius:6px;font-size:12px;
+  color:var(--t4);cursor:pointer;background:transparent;width:100%;transition:all .15s;
+}
+.add-subtask-btn:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ===== PAGE: DATE DETAIL ===== */
+.sub-page{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.sub-page-header{
+  display:flex;align-items:center;gap:12px;padding:14px 20px;
+  border-bottom:1px solid var(--border);flex-shrink:0;
+}
+.back-btn{
+  background:none;border:1px solid var(--border);color:var(--t2);
+  padding:5px 12px;border-radius:6px;cursor:pointer;font-size:13px;
+  display:flex;align-items:center;gap:4px;transition:all .15s;
+}
+.back-btn:hover{background:var(--surface);border-color:var(--border2);color:var(--t1)}
+.sub-page-header h2{font-size:17px;font-weight:600}
+.sub-page-header .header-sub{font-size:13px;color:var(--t3);font-weight:400}
+
+/* Date detail layout */
+.date-detail{flex:1;display:flex;overflow:hidden}
+.date-timeline-col{
+  width:320px;min-width:320px;border-right:1px solid var(--border);
+  overflow-y:auto;padding:16px;
+}
+.hour-row{
+  display:flex;align-items:flex-start;gap:10px;min-height:52px;
+  padding:4px 0;border-bottom:1px solid rgba(255,255,255,.02);
+}
+.hour-label{font-size:11px;color:var(--t4);font-weight:500;width:36px;text-align:right;padding-top:2px;font-variant-numeric:tabular-nums;flex-shrink:0}
+.hour-tasks{flex:1;display:flex;flex-direction:column;gap:4px}
+.hour-task{
+  padding:8px 12px;background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);cursor:pointer;font-size:13px;transition:all .15s;
+}
+.hour-task:hover{background:var(--surface2);border-color:var(--border2)}
+.hour-task.active{border-color:var(--accent);background:var(--accent-dim)}
+.hour-task .ht-title{font-weight:500}
+.hour-task .ht-meta{display:flex;gap:6px;margin-top:4px;align-items:center}
+.hour-task .ht-tag{font-size:10px;padding:1px 6px;border-radius:3px;font-weight:500}
+.hour-task.done{opacity:.4}
+.hour-task.done .ht-title{text-decoration:line-through}
+
+/* Date detail right panel */
+.date-detail-right{
+  flex:1;padding:20px;overflow-y:auto;
+  display:flex;flex-direction:column;
+}
+.detail-empty{flex:1;display:flex;align-items:center;justify-content:center;color:var(--t4);font-size:13px}
+.detail-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;max-width:520px}
+.detail-card h3{font-size:18px;font-weight:600;margin-bottom:16px}
+.detail-row{display:flex;align-items:flex-start;gap:8px;margin-bottom:10px;font-size:13px}
+.detail-row .label{color:var(--t3);min-width:72px;flex-shrink:0}
+.detail-row .value{color:var(--t1)}
+.detail-row .tag{padding:2px 8px;border-radius:4px;font-size:11px;font-weight:500}
+.detail-desc{margin-top:16px;padding:14px;background:var(--surface2);border-radius:var(--radius);font-size:13px;line-height:1.6;color:var(--t2)}
+.detail-actions{margin-top:16px;display:flex;gap:8px}
+
+/* ===== PAGE: TASK DETAIL ===== */
+.task-detail-page{flex:1;padding:24px;overflow-y:auto}
+.task-detail-page .detail-card{max-width:600px}
+
+/* ===== PAGE: PROJECT TREE ===== */
+.project-page{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.project-header-bar{
+  display:flex;align-items:center;gap:12px;padding:14px 20px;
+  border-bottom:1px solid var(--border);flex-shrink:0;
+}
+.project-header-bar h2{font-size:17px;font-weight:600;flex:1}
+
+/* Tree Container */
+.tree-container{
+  flex:1;overflow:auto;position:relative;
+  background:var(--bg);
+}
+.tree-canvas{
+  min-height:100%;padding:40px 20px 60px;
+  display:flex;flex-direction:column-reverse;align-items:center;
+  gap:0;position:relative;
+}
+
+/* Tree trunk */
+.tree-trunk{
+  width:3px;background:linear-gradient(to top,var(--green) 0%,var(--yellow) 40%,var(--t4) 100%);
+  border-radius:2px;flex-shrink:0;
+}
+
+/* Tree node (task) */
+.tree-node{
+  display:flex;align-items:center;gap:12px;
+  padding:8px 0;position:relative;cursor:pointer;
+  transition:transform .15s;
+}
+.tree-node:hover{transform:scale(1.02)}
+
+.tree-node-dot{
+  width:14px;height:14px;border-radius:50%;
+  border:2px solid var(--bg);flex-shrink:0;position:relative;z-index:2;
+}
+.tree-node-dot.s-todo{background:var(--t4)}
+.tree-node-dot.s-doing{background:var(--yellow);box-shadow:0 0 8px var(--yellow-dim)}
+.tree-node-dot.s-done{background:var(--green);box-shadow:0 0 8px var(--green-dim)}
+.tree-node-dot.s-delay{background:var(--red)}
+
+.tree-node-card{
+  padding:8px 14px;background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);font-size:13px;max-width:260px;
+  transition:all .2s;
+}
+.tree-node:hover .tree-node-card{border-color:var(--border2);box-shadow:var(--shadow)}
+.tree-node-card.done{opacity:.35}
+.tree-node-card.done .tn-title{text-decoration:line-through}
+.tree-node-card.doing{border-color:rgba(251,191,36,.2);background:linear-gradient(135deg,rgba(251,191,36,.04),var(--surface))}
+.tree-node-card.delay{border-color:rgba(248,113,113,.2)}
+
+.tn-title{font-weight:500;margin-bottom:3px}
+.tn-meta{display:flex;gap:6px;align-items:center;font-size:11px;color:var(--t3)}
+.tn-date{font-variant-numeric:tabular-nums}
+
+/* Branch line from trunk to card */
+.tree-branch{
+  width:40px;height:1px;background:var(--border2);flex-shrink:0;
+}
+.tree-node:nth-child(odd){flex-direction:row-reverse}
+.tree-node:nth-child(odd) .tree-branch{order:1}
+
+/* Root decoration */
+.tree-root{
+  display:flex;flex-direction:column;align-items:center;
+  padding:20px 0;position:relative;
+}
+.tree-root-icon{
+  width:40px;height:40px;border-radius:50%;
+  background:linear-gradient(135deg,#65451f,#3d2b0f);
+  border:3px solid #5a3e1b;
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;box-shadow:0 4px 16px rgba(0,0,0,.4);
+}
+.tree-root-label{font-size:11px;color:var(--t3);margin-top:6px}
+
+/* Tree level markers */
+.tree-level{
+  display:flex;align-items:center;gap:8px;
+  padding:6px 0;width:100%;justify-content:center;
+}
+.tree-level-line{flex:1;max-width:500px;height:1px;background:rgba(255,255,255,.03)}
+.tree-level-label{font-size:9px;color:var(--t4);font-weight:500;white-space:nowrap}
+
+/* ===== SETTINGS & PROFILE ===== */
+.settings-page{flex:1;padding:24px;overflow-y:auto}
+.settings-section{margin-bottom:24px}
+.settings-section h3{font-size:14px;font-weight:600;margin-bottom:12px;color:var(--t2)}
+.setting-row{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 14px;background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);margin-bottom:6px;
+}
+.setting-row .setting-label{font-size:13px}
+.setting-row .setting-desc{font-size:11px;color:var(--t4);margin-top:2px}
+.toggle-switch{
+  width:36px;height:20px;border-radius:10px;background:var(--t4);
+  position:relative;cursor:pointer;transition:background .2s;
+}
+.toggle-switch.on{background:var(--accent)}
+.toggle-switch::after{
+  content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;
+  border-radius:50%;background:#fff;transition:transform .2s;
+}
+.toggle-switch.on::after{transform:translateX(16px)}
+
+.profile-page{flex:1;padding:24px;overflow-y:auto;display:flex;flex-direction:column;align-items:center}
+.profile-avatar{
+  width:72px;height:72px;border-radius:50%;background:var(--surface2);
+  border:2px solid var(--border2);display:flex;align-items:center;justify-content:center;
+  font-size:28px;margin-bottom:12px;
+}
+.profile-name{font-size:18px;font-weight:600;margin-bottom:4px}
+.profile-email{font-size:13px;color:var(--t3);margin-bottom:24px}
+.profile-stats{display:flex;gap:24px;margin-bottom:24px}
+.profile-stat{text-align:center}
+.profile-stat .stat-num{font-size:22px;font-weight:700;color:var(--t1)}
+.profile-stat .stat-label{font-size:11px;color:var(--t3);margin-top:2px}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ========== MAIN PAGE ========== -->
+  <template v-if="page === 'main'">
+    <div class="topbar">
+      <div class="topbar-brand"><span class="dot"></span>Timeline</div>
+      <div class="topbar-center">
+        <button class="nav-btn" @click="shiftWeek(-1)">‹</button>
+        <span class="week-label">{{ weekLabel }}</span>
+        <button class="nav-btn" @click="shiftWeek(1)">›</button>
+      </div>
+      <div class="topbar-right">
+        <button class="add-btn" @click="openAddTask"><span class="plus">+</span> 任务</button>
+        <button class="add-btn" style="background:var(--surface2);border:1px solid var(--border)" @click="openAddProject"><span class="plus">+</span> 项目</button>
+        <button class="icon-btn" @click="page='settings'" title="设置">⚙</button>
+        <button class="icon-btn" @click="page='profile'" title="个人中心">👤</button>
+      </div>
+    </div>
+
+    <!-- Today Panel -->
+    <div class="today-panel" :class="{collapsed: todayCollapsed}">
+      <div class="today-panel-header" @click="todayCollapsed = !todayCollapsed">
+        <span class="toggle">▾</span>
+        <h3>今日任务</h3>
+        <span class="count">{{ todayTasks.length }}</span>
+      </div>
+      <div class="today-groups" v-if="!todayCollapsed">
+        <div class="today-group" v-for="g in todayGrouped" :key="g.project">
+          <div class="today-group-title" @click="openProject(g.project)">
+            <span class="proj-dot" :style="{background: g.color}"></span>
+            {{ g.project || '未分类' }}
+            <span style="color:var(--t4);font-weight:400">({{ g.tasks.length }})</span>
+          </div>
+          <div class="today-mini-task"
+            v-for="t in g.tasks" :key="t.id"
+            :class="{done: t.status === 'done'}"
+            @click="openTaskDetail(t)">
+            <span class="mini-dot" :class="'s-' + t.status"></span>
+            {{ t.title }}
+            <span class="mini-time" v-if="t.time">{{ t.time }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Timeline -->
+    <div class="timeline-wrap" ref="wrap"
+      :class="{dragging: isDragging}"
+      @mousedown="onDragStart" @mousemove="onDragMove"
+      @mouseup="onDragEnd" @mouseleave="onDragEnd"
+      @touchstart.passive="onTouchStart" @touchmove.passive="onTouchMove" @touchend="onDragEnd"
+    >
+      <div class="axis"></div>
+      <div class="timeline-scroll" ref="scrollEl" :style="{transform:'translateX('+scrollX+'px)'}">
+        <div class="day-col" v-for="day in days" :key="day.date"
+          :class="{past:day.isPast,today:day.isToday}">
+          <div class="today-glow" v-if="day.isToday"></div>
+
+          <div class="zone zone-am" :class="{'has-tasks':day.amTasks.length}">
+            <span class="zone-label" v-if="day.amTasks.length">AM</span>
+            <div class="task-stack" v-if="day.amTasks.length">
+              <div class="task-card" v-for="(t,i) in day.amTasks" :key="t.id"
+                :class="[t.status==='done'?'done':(i===0?'top urg-'+t.urgency:'muted')]"
+                @click.stop="openTaskDetail(t)">
+                <div class="card-title">{{ t.title }}</div>
+                <div class="card-bottom">
+                  <span class="card-status" :class="'s-'+t.status"></span>
+                  <span class="card-time">{{ t.time }}</span>
+                  <span class="card-urg" :class="t.urgency" v-if="t.urgency!=='none'">{{ urgLabel(t.urgency) }}</span>
+                  <span class="card-project-tag" v-if="t.project" @click.stop="openProject(t.project)">{{ t.project }}</span>
+                </div>
+              </div>
+            </div>
+            <div class="connector" v-if="day.amTasks.length"></div>
+            <div class="day-empty" v-else></div>
+          </div>
+
+          <div class="date-node" @click.stop="openDateDetail(day)">
+            <div class="date-dot" :class="{today:day.isToday,'has-tasks':day.totalTasks}"></div>
+            <div class="date-label">
+              <div class="date-num">{{ day.dayNum }}</div>
+              <div class="date-sub">{{ day.monthStr }} · {{ day.weekday }}</div>
+              <div class="date-today-tag" v-if="day.isToday">今天</div>
+            </div>
+          </div>
+
+          <div class="zone zone-pm" :class="{'has-tasks':day.pmTasks.length}">
+            <div class="connector" v-if="day.pmTasks.length"></div>
+            <span class="zone-label" v-if="day.pmTasks.length">PM</span>
+            <div class="task-stack" v-if="day.pmTasks.length">
+              <div class="task-card" v-for="(t,i) in day.pmTasks" :key="t.id"
+                :class="[t.status==='done'?'done':(i===0?'top urg-'+t.urgency:'muted')]"
+                @click.stop="openTaskDetail(t)">
+                <div class="card-title">{{ t.title }}</div>
+                <div class="card-bottom">
+                  <span class="card-status" :class="'s-'+t.status"></span>
+                  <span class="card-time">{{ t.time }}</span>
+                  <span class="card-urg" :class="t.urgency" v-if="t.urgency!=='none'">{{ urgLabel(t.urgency) }}</span>
+                  <span class="card-project-tag" v-if="t.project" @click.stop="openProject(t.project)">{{ t.project }}</span>
+                </div>
+              </div>
+            </div>
+            <div class="day-empty" v-else></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="scroll-hint">← 拖动或滑动浏览 →</div>
+  </template>
+
+  <!-- ========== DATE DETAIL PAGE ========== -->
+  <transition name="page" v-if="page === 'date'">
+    <div class="sub-page">
+      <div class="sub-page-header">
+        <button class="back-btn" @click="page='main'">← 返回</button>
+        <h2>{{ selectedDay.monthStr }}{{ selectedDay.dayNum }}日</h2>
+        <span class="header-sub">{{ selectedDay.weekday }}{{ selectedDay.isToday ? ' · 今天' : '' }}</span>
+      </div>
+      <div class="date-detail">
+        <div class="date-timeline-col">
+          <div class="hour-row" v-for="h in hours" :key="h">
+            <div class="hour-label">{{ String(h).padStart(2,'0') }}:00</div>
+            <div class="hour-tasks">
+              <div class="hour-task" v-for="t in tasksAtHour(h)" :key="t.id"
+                :class="{active: detailTask && detailTask.id === t.id, done: t.status==='done'}"
+                @click="detailTask = t">
+                <div class="ht-title">{{ t.title }}</div>
+                <div class="ht-meta">
+                  <span class="card-status" :class="'s-'+t.status"></span>
+                  <span class="ht-tag card-urg" :class="t.urgency" v-if="t.urgency!=='none'">{{ urgLabel(t.urgency) }}</span>
+                  <span style="font-size:11px;color:var(--t4)" v-if="t.project">{{ t.project }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="date-detail-right">
+          <div class="detail-empty" v-if="!detailTask">← 点击左侧任务查看详情</div>
+          <transition name="page">
+            <div class="detail-card" v-if="detailTask" :key="detailTask.id">
+              <h3>{{ detailTask.title }}</h3>
+              <div class="detail-row"><span class="label">日期</span><span class="value">{{ detailTask.date }}</span></div>
+              <div class="detail-row"><span class="label">时间</span><span class="value">{{ detailTask.time || '未设定' }}</span></div>
+              <div class="detail-row"><span class="label">结束日期</span><span class="value">{{ detailTask.endDate || '未设定' }}</span></div>
+              <div class="detail-row"><span class="label">状态</span><span class="value tag" :class="'tag-status-'+detailTask.status">{{ statusLabel(detailTask.status) }}</span></div>
+              <div class="detail-row"><span class="label">紧急度</span><span class="value tag card-urg" :class="detailTask.urgency">{{ urgLabel(detailTask.urgency) }}</span></div>
+              <div class="detail-row"><span class="label">负责人</span><span class="value">{{ detailTask.assignee || '未指定' }}</span></div>
+              <div class="detail-row"><span class="label">所属项目</span>
+                <span class="value card-project-tag" v-if="detailTask.project" @click="openProject(detailTask.project)" style="cursor:pointer">{{ detailTask.project }}</span>
+                <span class="value" v-else style="color:var(--t4)">无</span>
+              </div>
+              <div class="detail-desc" v-if="detailTask.desc">{{ detailTask.desc }}</div>
+              <div class="detail-actions">
+                <button class="btn" @click="openEditTask(detailTask)">编辑</button>
+                <button class="btn btn-danger" @click="deleteTask(detailTask)">删除</button>
+              </div>
+            </div>
+          </transition>
+        </div>
+      </div>
+    </div>
+  </transition>
+
+  <!-- ========== TASK DETAIL PAGE ========== -->
+  <transition name="page" v-if="page === 'task'">
+    <div class="sub-page">
+      <div class="sub-page-header">
+        <button class="back-btn" @click="page=prevPage">← 返回</button>
+        <h2>任务详情</h2>
+      </div>
+      <div class="task-detail-page">
+        <div class="detail-card">
+          <h3>{{ detailTask.title }}</h3>
+          <div class="detail-row"><span class="label">日期</span><span class="value">{{ detailTask.date }}</span></div>
+          <div class="detail-row"><span class="label">时间</span><span class="value">{{ detailTask.time || '未设定' }}</span></div>
+          <div class="detail-row"><span class="label">结束日期</span><span class="value">{{ detailTask.endDate || '未设定' }}</span></div>
+          <div class="detail-row"><span class="label">状态</span><span class="value tag" :class="'tag-status-'+detailTask.status">{{ statusLabel(detailTask.status) }}</span></div>
+          <div class="detail-row"><span class="label">紧急度</span><span class="value tag card-urg" :class="detailTask.urgency">{{ urgLabel(detailTask.urgency) }}</span></div>
+          <div class="detail-row"><span class="label">负责人</span><span class="value">{{ detailTask.assignee || '未指定' }}</span></div>
+          <div class="detail-row"><span class="label">所属项目</span>
+            <span class="value card-project-tag" v-if="detailTask.project" @click="openProject(detailTask.project)" style="cursor:pointer">{{ detailTask.project }}</span>
+            <span class="value" v-else style="color:var(--t4)">无</span>
+          </div>
+          <div class="detail-desc" v-if="detailTask.desc">{{ detailTask.desc }}</div>
+          <div class="detail-actions">
+            <button class="btn" @click="openEditTask(detailTask)">编辑</button>
+            <button class="btn btn-danger" @click="deleteTask(detailTask)">删除</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </transition>
+
+  <!-- ========== PROJECT TREE PAGE ========== -->
+  <transition name="page" v-if="page === 'project'">
+    <div class="project-page">
+      <div class="project-header-bar">
+        <button class="back-btn" @click="page=prevPage">← 返回</button>
+        <h2>{{ selectedProjectName }}</h2>
+        <span class="header-sub">{{ projectTasks.length }} 个任务</span>
+      </div>
+      <div class="tree-container">
+        <div class="tree-canvas">
+          <!-- Root -->
+          <div class="tree-root">
+            <div class="tree-root-icon">🌱</div>
+            <div class="tree-root-label">项目启动 · {{ projectStartDate }}</div>
+          </div>
+          <div class="tree-trunk" style="height:20px"></div>
+
+          <!-- Nodes: sorted by date, earliest at top -->
+          <template v-for="(t, i) in projectTreeTasks" :key="t.id">
+            <div class="tree-trunk" :style="{height: (i===0?30:20) + 'px'}"></div>
+
+            <!-- Month separator -->
+            <div class="tree-level" v-if="i === 0 || t.date.slice(0,7) !== projectTreeTasks[i-1].date.slice(0,7)">
+              <div class="tree-level-line"></div>
+              <div class="tree-level-label">{{ formatMonth(t.date) }}</div>
+              <div class="tree-level-line"></div>
+            </div>
+
+            <div class="tree-node" @click="openTaskDetail(t)">
+              <div class="tree-node-dot" :class="'s-'+t.status"></div>
+              <div class="tree-branch"></div>
+              <div class="tree-node-card" :class="{done:t.status==='done',doing:t.status==='doing',delay:t.status==='delay'}">
+                <div class="tn-title">{{ t.title }}</div>
+                <div class="tn-meta">
+                  <span class="tn-date">{{ t.date.slice(5) }}</span>
+                  <span class="card-urg" :class="t.urgency" v-if="t.urgency!=='none'">{{ urgLabel(t.urgency) }}</span>
+                  <span>{{ statusLabel(t.status) }}</span>
+                </div>
+              </div>
+            </div>
+          </template>
+
+          <div class="tree-trunk" style="height:30px"></div>
+
+          <!-- Top decoration: crown/canopy -->
+          <div style="text-align:center;padding:12px 0">
+            <div style="font-size:28px;opacity:.6">🌳</div>
+            <div style="font-size:10px;color:var(--t4);margin-top:4px">项目目标</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </transition>
+
+  <!-- ========== SETTINGS PAGE ========== -->
+  <transition name="page" v-if="page === 'settings'">
+    <div class="sub-page">
+      <div class="sub-page-header">
+        <button class="back-btn" @click="page='main'">← 返回</button>
+        <h2>设置</h2>
+      </div>
+      <div class="settings-page">
+        <div class="settings-section">
+          <h3>显示</h3>
+          <div class="setting-row">
+            <div><div class="setting-label">隐藏过去的日期</div><div class="setting-desc">过去的日期将完全隐藏而非虚化</div></div>
+            <div class="toggle-switch" :class="{on:settings.hidePast}" @click="settings.hidePast=!settings.hidePast"></div>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-label">显示已完成任务</div><div class="setting-desc">在时间轴上显示已完成的任务</div></div>
+            <div class="toggle-switch on" :class="{on:settings.showDone}" @click="settings.showDone=!settings.showDone"></div>
+          </div>
+        </div>
+        <div class="settings-section">
+          <h3>通知</h3>
+          <div class="setting-row">
+            <div><div class="setting-label">任务到期提醒</div><div class="setting-desc">任务开始前 30 分钟提醒</div></div>
+            <div class="toggle-switch" :class="{on:settings.remind}" @click="settings.remind=!settings.remind"></div>
+          </div>
+        </div>
+        <div class="settings-section">
+          <h3>数据</h3>
+          <div class="setting-row">
+            <div><div class="setting-label">导出数据</div><div class="setting-desc">导出所有任务和项目为 JSON</div></div>
+            <button class="btn" @click="exportData">导出</button>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-label" style="color:var(--red)">清除所有数据</div><div class="setting-desc">不可恢复</div></div>
+            <button class="btn btn-danger" @click="clearData">清除</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </transition>
+
+  <!-- ========== PROFILE PAGE ========== -->
+  <transition name="page" v-if="page === 'profile'">
+    <div class="sub-page">
+      <div class="sub-page-header">
+        <button class="back-btn" @click="page='main'">← 返回</button>
+        <h2>个人中心</h2>
+      </div>
+      <div class="profile-page">
+        <div class="profile-avatar">👤</div>
+        <div class="profile-name">未登录</div>
+        <div class="profile-email">登录后支持多端同步</div>
+        <div class="profile-stats">
+          <div class="profile-stat"><div class="stat-num">{{ tasks.length }}</div><div class="stat-label">总任务</div></div>
+          <div class="profile-stat"><div class="stat-num">{{ tasks.filter(t=>t.status==='done').length }}</div><div class="stat-label">已完成</div></div>
+          <div class="profile-stat"><div class="stat-num">{{ projects.length }}</div><div class="stat-label">项目</div></div>
+          <div class="profile-stat"><div class="stat-num">{{ tasks.filter(t=>t.status==='doing').length }}</div><div class="stat-label">进行中</div></div>
+        </div>
+        <button class="btn btn-primary" style="padding:10px 32px">登录 / 注册</button>
+      </div>
+    </div>
+  </transition>
+
+  <!-- ========== ADD/EDIT TASK MODAL ========== -->
+  <transition name="page">
+    <div class="modal-mask" v-if="showTaskModal" @click.self="showTaskModal=false">
+      <div class="modal">
+        <div class="modal-head">
+          <h3>{{ editingTaskId ? '编辑任务' : '新建任务' }}</h3>
+          <button class="modal-close" @click="showTaskModal=false">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label>任务名称 *</label>
+            <input type="text" v-model="taskForm.title" placeholder="输入任务名称" ref="taskTitleInput" />
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>开始日期</label>
+              <input type="date" v-model="taskForm.date" />
+            </div>
+            <div class="form-group">
+              <label>结束日期</label>
+              <input type="date" v-model="taskForm.endDate" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>时间（可选）</label>
+              <input type="time" v-model="taskForm.time" />
+            </div>
+            <div class="form-group">
+              <label>负责人</label>
+              <input type="text" v-model="taskForm.assignee" placeholder="负责人" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>紧要程度</label>
+            <div class="status-pills">
+              <button class="status-pill" v-for="u in ['none','low','medium','high']" :key="u"
+                :class="taskForm.urgency===u?'sel-'+({none:'todo',low:'todo',medium:'doing',high:'delay'}[u]):''"
+                :style="taskForm.urgency===u?urgPillStyle(u):{}"
+                @click="taskForm.urgency=u">
+                {{ urgLabel(u) || '无' }}
+              </button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>任务状态</label>
+            <div class="status-pills">
+              <button class="status-pill" v-for="s in ['todo','doing','done']" :key="s"
+                :class="'sel-'+s+(taskForm.status===s?' sel-'+s:'')"
+                :style="taskForm.status===s?statusPillStyle(s):{}"
+                @click="taskForm.status=s">
+                {{ statusLabel(s) }}
+              </button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>所属项目</label>
+            <select v-model="taskForm.project">
+              <option value="">无</option>
+              <option v-for="p in projects" :key="p.name" :value="p.name">{{ p.name }}</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>任务内容</label>
+            <textarea v-model="taskForm.desc" placeholder="任务详细描述..."></textarea>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn" @click="showTaskModal=false">取消</button>
+          <button class="btn btn-primary" @click="saveTask">{{ editingTaskId ? '保存' : '创建' }}</button>
+        </div>
+      </div>
+    </div>
+  </transition>
+
+  <!-- ========== ADD PROJECT MODAL ========== -->
+  <transition name="page">
+    <div class="modal-mask" v-if="showProjectModal" @click.self="showProjectModal=false">
+      <div class="modal">
+        <div class="modal-head">
+          <h3>新建项目</h3>
+          <button class="modal-close" @click="showProjectModal=false">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label>项目名称 *</label>
+            <input type="text" v-model="projectForm.name" placeholder="输入项目名称" />
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>开始日期</label>
+              <input type="date" v-model="projectForm.startDate" />
+            </div>
+            <div class="form-group">
+              <label>结束日期</label>
+              <input type="date" v-model="projectForm.endDate" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>项目状态</label>
+            <div class="status-pills">
+              <button class="status-pill" v-for="s in ['todo','doing','done']" :key="s"
+                :class="'sel-'+s"
+                :style="projectForm.status===s?statusPillStyle(s):{}"
+                @click="projectForm.status=s">
+                {{ s==='todo'?'未开始':(s==='doing'?'进行中':'已完成') }}
+              </button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>子任务</label>
+            <div class="subtask-list">
+              <div class="subtask-item" v-for="(st, i) in projectForm.subtasks" :key="i">
+                <input type="text" v-model="projectForm.subtasks[i]" :placeholder="'子任务 '+(i+1)" />
+                <button class="subtask-remove" @click="projectForm.subtasks.splice(i,1)">✕</button>
+              </div>
+              <button class="add-subtask-btn" @click="projectForm.subtasks.push('')">+ 添加子任务</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>项目内容</label>
+            <textarea v-model="projectForm.desc" placeholder="项目描述..."></textarea>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn" @click="showProjectModal=false">取消</button>
+          <button class="btn btn-primary" @click="saveProject">创建</button>
+        </div>
+      </div>
+    </div>
+  </transition>
+
+</div>
+
+<script>
+const{createApp,ref,reactive,computed,watch,onMounted,nextTick}=Vue;
+const DAY_NAMES=['日','一','二','三','四','五','六'];
+const STATUS_MAP={todo:'待开始',doing:'进行中',done:'已完成',delay:'已延期'};
+const URG_MAP={high:'紧急',medium:'中等',low:'普通',none:''};
+const TODAY='2026-06-16';
+const PROJ_COLORS=['#818cf8','#60a5fa','#4ade80','#fb923c','#f87171','#a78bfa','#f472b6','#fbbf24'];
+function genId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+
+const STORAGE='timeline-v3';
+function load(){try{const r=localStorage.getItem(STORAGE);if(r)return JSON.parse(r)}catch(e){}return null}
+function save(d){localStorage.setItem(STORAGE,JSON.stringify(d))}
+
+const DEFAULT_PROJECTS=[
+  {name:'需求管理平台',color:'#818cf8',startDate:'2026-06-01',endDate:'2026-07-15',status:'doing',desc:'需求管理系统 V2 开发',subtasks:['需求录入','审批流程','看板视图']},
+  {name:'监控平台',color:'#60a5fa',startDate:'2026-06-10',endDate:'2026-07-01',status:'doing',desc:'线上监控与告警平台',subtasks:['告警规则','Grafana 面板']},
+  {name:'基础设施',color:'#4ade80',startDate:'2026-06-08',endDate:'2026-08-01',status:'todo',desc:'基础架构升级',subtasks:['MySQL 升级','组件库升级','安全扫描']},
+  {name:'团队管理',color:'#fb923c',startDate:'2026-06-01',endDate:'2026-06-30',status:'doing',desc:'团队日常管理事务',subtasks:['OKR','周报','新人文档']},
+];
+
+const DEFAULT_TASKS=[
+  {id:genId(),title:'完成技术方案评审文档',desc:'架构设计、选型、风险评估',date:'2026-06-15',endDate:'2026-06-15',time:'09:00',status:'doing',urgency:'high',project:'需求管理平台',assignee:''},
+  {id:genId(),title:'每日站会',desc:'同步进度',date:'2026-06-15',endDate:'2026-06-15',time:'10:00',status:'todo',urgency:'medium',project:'需求管理平台',assignee:''},
+  {id:genId(),title:'Code Review：用户认证模块',desc:'',date:'2026-06-15',endDate:'',time:'11:30',status:'todo',urgency:'low',project:'需求管理平台',assignee:''},
+  {id:genId(),title:'修复线上 OOM 问题',desc:'生产环境内存泄漏，需要分析 heap dump',date:'2026-06-15',endDate:'2026-06-16',time:'14:00',status:'doing',urgency:'high',project:'监控平台',assignee:'张伟'},
+  {id:genId(),title:'优化首页加载性能',desc:'LCP 从 3.2s 降到 1.5s',date:'2026-06-15',endDate:'',time:'15:30',status:'todo',urgency:'medium',project:'需求管理平台',assignee:''},
+  {id:genId(),title:'更新项目 README',desc:'',date:'2026-06-15',endDate:'2026-06-15',time:'08:30',status:'done',urgency:'low',project:'需求管理平台',assignee:''},
+  {id:genId(),title:'设计数据库迁移方案 v2',desc:'MySQL 5.7→8.0 兼容性梳理',date:'2026-06-16',endDate:'2026-06-18',time:'09:30',status:'todo',urgency:'medium',project:'基础设施',assignee:''},
+  {id:genId(),title:'接口压测 QPS 5000+',desc:'JMeter + Grafana 监控',date:'2026-06-16',endDate:'2026-06-16',time:'14:00',status:'todo',urgency:'high',project:'监控平台',assignee:''},
+  {id:genId(),title:'团队周会准备',desc:'',date:'2026-06-16',endDate:'',time:'16:00',status:'todo',urgency:'low',project:'团队管理',assignee:''},
+  {id:genId(),title:'前端组件库升级 v3',desc:'Element Plus 兼容性测试',date:'2026-06-17',endDate:'2026-06-19',time:'10:00',status:'todo',urgency:'medium',project:'基础设施',assignee:''},
+  {id:genId(),title:'安全漏洞扫描修复',desc:'SonarQube 高危漏洞批量修复',date:'2026-06-17',endDate:'2026-06-18',time:'14:00',status:'todo',urgency:'high',project:'基础设施',assignee:''},
+  {id:genId(),title:'新人入职环境文档',desc:'Docker + K8s 本地开发指南',date:'2026-06-18',endDate:'',time:'11:00',status:'todo',urgency:'low',project:'团队管理',assignee:''},
+  {id:genId(),title:'整理 Q3 技术 OKR',desc:'',date:'2026-06-18',endDate:'2026-06-20',time:'15:00',status:'todo',urgency:'medium',project:'团队管理',assignee:''},
+  {id:genId(),title:'项目周报汇总',desc:'',date:'2026-06-19',endDate:'',time:'10:00',status:'todo',urgency:'low',project:'需求管理平台',assignee:''},
+  {id:genId(),title:'React 18 技术分享',desc:'Concurrent Mode + Suspense',date:'2026-06-19',endDate:'',time:'15:00',status:'todo',urgency:'medium',project:'需求管理平台',assignee:''},
+  {id:genId(),title:'整理上周技术文档',desc:'',date:'2026-06-13',endDate:'2026-06-13',time:'09:00',status:'done',urgency:'low',project:'团队管理',assignee:''},
+  {id:genId(),title:'修复登录页面样式问题',desc:'',date:'2026-06-13',endDate:'2026-06-13',time:'14:00',status:'done',urgency:'medium',project:'需求管理平台',assignee:''},
+  {id:genId(),title:'部署测试环境',desc:'',date:'2026-06-14',endDate:'2026-06-14',time:'10:00',status:'done',urgency:'medium',project:'基础设施',assignee:''},
+  {id:genId(),title:'周末技术方案草稿',desc:'',date:'2026-06-20',endDate:'',time:'10:00',status:'todo',urgency:'low',project:'基础设施',assignee:''},
+  {id:genId(),title:'阅读分布式系统论文',desc:'',date:'2026-06-21',endDate:'',time:'14:00',status:'todo',urgency:'low',project:'团队管理',assignee:''},
+];
+
+createApp({
+  setup(){
+    const saved=load();
+    const tasks=ref(saved?.tasks||DEFAULT_TASKS);
+    const projects=ref(saved?.projects||DEFAULT_PROJECTS);
+    watch([tasks,projects],()=>save({tasks:tasks.value,projects:projects.value}),{deep:true});
+
+    const page=ref('main');
+    const prevPage=ref('main');
+    const scrollX=ref(0);
+    const isDragging=ref(false);
+    const wrap=ref(null);
+    const scrollEl=ref(null);
+    const todayCollapsed=ref(false);
+    const weekOffset=ref(0);
+    const detailTask=ref(null);
+    const selectedDay=ref({});
+    const selectedProjectName=ref('');
+
+    const showTaskModal=ref(false);
+    const showProjectModal=ref(false);
+    const editingTaskId=ref(null);
+    const taskTitleInput=ref(null);
+
+    const taskForm=reactive({title:'',desc:'',date:TODAY,endDate:'',time:'',status:'todo',urgency:'none',project:'',assignee:''});
+    const projectForm=reactive({name:'',desc:'',startDate:TODAY,endDate:'',status:'todo',subtasks:[]});
+
+    const settings=reactive({hidePast:false,showDone:true,remind:false});
+
+    let dragStartX=0,dragStartScroll=0;
+
+    // ===== Days =====
+    const days=computed(()=>{
+      const todayDate=new Date(TODAY+'T00:00:00');
+      const monday=new Date(todayDate);
+      const dow=monday.getDay();
+      monday.setDate(monday.getDate()-(dow===0?6:dow-1)+weekOffset.value*7);
+      const urgOrder={high:0,medium:1,low:2,none:3};
+      const sortFn=(a,b)=>{
+        if(a.status==='done'&&b.status!=='done')return 1;
+        if(a.status!=='done'&&b.status==='done')return -1;
+        return(urgOrder[a.urgency]??3)-(urgOrder[b.urgency]??3)||a.time.localeCompare(b.time);
+      };
+      const result=[];
+      for(let i=0;i<7;i++){
+        const d=new Date(monday);d.setDate(monday.getDate()+i);
+        const ds=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+        const dayTasks=tasks.value.filter(t=>t.date===ds);
+        const am=dayTasks.filter(t=>t.time&&t.time<'12:00');
+        const pm=dayTasks.filter(t=>t.time&&t.time>='12:00');
+        am.sort(sortFn);pm.sort(sortFn);
+        result.push({date:ds,dayNum:d.getDate(),monthStr:(d.getMonth()+1)+'月',weekday:'周'+DAY_NAMES[d.getDay()],isToday:ds===TODAY,isPast:ds<TODAY,amTasks:am,pmTasks:pm,totalTasks:dayTasks.length});
+      }
+      return result;
+    });
+
+    const weekLabel=computed(()=>{
+      if(weekOffset.value===0)return'本周';
+      if(weekOffset.value===-1)return'上周';
+      if(weekOffset.value===1)return'下周';
+      return days.value[0].monthStr+days.value[0].dayNum+'日 - '+days.value[6].monthStr+days.value[6].dayNum+'日';
+    });
+
+    // Today tasks grouped by project
+    const todayTasks=computed(()=>tasks.value.filter(t=>t.date===TODAY));
+    const todayGrouped=computed(()=>{
+      const map={};
+      todayTasks.value.forEach(t=>{
+        const p=t.project||'';
+        if(!map[p])map[p]={project:p,tasks:[],color:PROJ_COLORS[Object.keys(map).length%PROJ_COLORS.length]};
+        map[p].tasks.push(t);
+      });
+      // Match project colors
+      projects.value.forEach(p=>{if(map[p.name])map[p.name].color=p.color});
+      return Object.values(map);
+    });
+
+    const hours=computed(()=>Array.from({length:16},(_,i)=>i+7)); // 7:00 - 22:00
+    function tasksAtHour(h){
+      const dayDate=selectedDay.value.date;
+      return tasks.value.filter(t=>{
+        if(t.date!==dayDate||!t.time)return false;
+        return parseInt(t.time.split(':')[0])===h;
+      });
+    }
+
+    // Project tree
+    const projectTasks=computed(()=>tasks.value.filter(t=>t.project===selectedProjectName.value));
+    const projectTreeTasks=computed(()=>[...projectTasks.value].sort((a,b)=>a.date.localeCompare(b.date)));
+    const projectStartDate=computed(()=>{
+      const p=projects.value.find(p=>p.name===selectedProjectName.value);
+      return p?.startDate||'';
+    });
+
+    function formatMonth(ds){
+      const d=new Date(ds+'T00:00:00');
+      return d.getFullYear()+'年'+(d.getMonth()+1)+'月';
+    }
+
+    // ===== Navigation =====
+    function shiftWeek(dir){weekOffset.value+=dir}
+    function statusLabel(s){return STATUS_MAP[s]||s}
+    function urgLabel(u){return URG_MAP[u]||''}
+
+    function openDateDetail(day){selectedDay.value=day;detailTask.value=null;prevPage.value='main';page.value='date'}
+    function openTaskDetail(t){detailTask.value=t;prevPage.value=page.value==='date'?'date':'main';page.value='task'}
+    function openProject(name){selectedProjectName.value=name;prevPage.value=page.value;page.value='project'}
+    function openAddTask(date){
+      editingTaskId.value=null;
+      Object.assign(taskForm,{title:'',desc:'',date:date||TODAY,endDate:'',time:'',status:'todo',urgency:'none',project:'',assignee:''});
+      showTaskModal.value=true;
+      nextTick(()=>{if(taskTitleInput.value)taskTitleInput.value.focus()});
+    }
+    function openEditTask(t){
+      editingTaskId.value=t.id;
+      Object.assign(taskForm,{title:t.title,desc:t.desc||'',date:t.date,endDate:t.endDate||'',time:t.time||'',status:t.status,urgency:t.urgency,project:t.project||'',assignee:t.assignee||''});
+      showTaskModal.value=true;
+      nextTick(()=>{if(taskTitleInput.value)taskTitleInput.value.focus()});
+    }
+    function openAddProject(){
+      Object.assign(projectForm,{name:'',desc:'',startDate:TODAY,endDate:'',status:'todo',subtasks:[]});
+      showProjectModal.value=true;
+    }
+
+    function saveTask(){
+      if(!taskForm.title.trim())return;
+      if(editingTaskId.value){
+        const idx=tasks.value.findIndex(t=>t.id===editingTaskId.value);
+        if(idx>=0)tasks.value[idx]={...taskForm,id:editingTaskId.value};
+      }else{
+        tasks.value.push({id:genId(),...taskForm});
+      }
+      showTaskModal.value=false;
+      // Refresh detail if open
+      if(detailTask.value&&detailTask.value.id===editingTaskId.value){
+        detailTask.value=tasks.value.find(t=>t.id===editingTaskId.value);
+      }
+    }
+    function deleteTask(t){
+      if(!confirm('删除 "'+t.title+'"？'))return;
+      tasks.value=tasks.value.filter(x=>x.id!==t.id);
+      if(page.value==='task')page.value=prevPage.value;
+      detailTask.value=null;
+    }
+    function saveProject(){
+      if(!projectForm.name.trim())return;
+      projects.value.push({...projectForm,color:PROJ_COLORS[projects.value.length%PROJ_COLORS.length]});
+      showProjectModal.value=false;
+    }
+
+    function statusPillStyle(s){
+      return{todo:{background:'rgba(255,255,255,.06)',color:'var(--t1)',borderColor:'var(--t3)'},doing:{background:'var(--accent-dim)',color:'var(--accent)',borderColor:'var(--accent)'},done:{background:'var(--green-dim)',color:'var(--green)',borderColor:'var(--green)'},delay:{background:'var(--red-dim)',color:'var(--red)',borderColor:'var(--red)'}}[s]||{};
+    }
+    function urgPillStyle(u){
+      return{high:{background:'var(--red-dim)',color:'var(--red)',borderColor:'var(--red)'},medium:{background:'var(--orange-dim)',color:'var(--orange)',borderColor:'var(--orange)'},low:{background:'var(--accent-dim)',color:'var(--accent)',borderColor:'var(--accent)'},none:{background:'rgba(255,255,255,.04)',color:'var(--t3)',borderColor:'var(--t4)'}}[u]||{};
+    }
+
+    function exportData(){
+      const blob=new Blob([JSON.stringify({tasks:tasks.value,projects:projects.value},null,2)],{type:'application/json'});
+      const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='timeline-export.json';a.click();
+    }
+    function clearData(){
+      if(!confirm('确认清除所有数据？不可恢复！'))return;
+      tasks.value=[];projects.value=[];localStorage.removeItem(STORAGE);
+    }
+
+    // ===== Drag =====
+    function onDragStart(e){isDragging.value=true;dragStartX=e.clientX;dragStartScroll=scrollX.value}
+    function onDragMove(e){if(!isDragging.value)return;scrollX.value=dragStartScroll+(e.clientX-dragStartX);clamp()}
+    function onDragEnd(){isDragging.value=false}
+    function onTouchStart(e){const t=e.touches[0];isDragging.value=true;dragStartX=t.clientX;dragStartScroll=scrollX.value}
+    function onTouchMove(e){if(!isDragging.value)return;const t=e.touches[0];scrollX.value=dragStartScroll+(t.clientX-dragStartX);clamp()}
+    function clamp(){
+      const total=7*300;const vw=window.innerWidth;
+      const max=0,min=-(total-vw+vw*.4);
+      scrollX.value=Math.max(min,Math.min(max,scrollX.value));
+    }
+
+    onMounted(()=>{
+      nextTick(()=>{
+        const idx=days.value.findIndex(d=>d.isToday);
+        if(idx>=0){scrollX.value=-(idx*300-window.innerWidth/2+150);clamp()}
+      });
+      document.addEventListener('wheel',e=>{if(page.value!=='main')return;scrollX.value-=e.deltaX||e.deltaY;clamp()},{passive:true});
+      document.addEventListener('keydown',e=>{
+        if(e.key==='Escape'){showTaskModal.value=false;showProjectModal.value=false}
+        if(e.key==='ArrowLeft'&&page.value==='main'){scrollX.value+=120;clamp()}
+        if(e.key==='ArrowRight'&&page.value==='main'){scrollX.value-=120;clamp()}
+        if(e.key==='n'&&!showTaskModal.value&&!showProjectModal.value&&document.activeElement.tagName!=='INPUT'&&document.activeElement.tagName!=='TEXTAREA'){e.preventDefault();openAddTask()}
+      });
+    });
+
+    return{
+      page,prevPage,tasks,projects,days,weekLabel,weekOffset,
+      scrollX,isDragging,wrap,scrollEl,todayCollapsed,
+      todayTasks,todayGrouped,
+      hours,tasksAtHour,detailTask,selectedDay,selectedProjectName,
+      projectTasks,projectTreeTasks,projectStartDate,
+      showTaskModal,showProjectModal,editingTaskId,taskTitleInput,
+      taskForm,projectForm,settings,
+      shiftWeek,statusLabel,urgLabel,formatMonth,
+      openDateDetail,openTaskDetail,openProject,
+      openAddTask,openEditTask,openAddProject,
+      saveTask,deleteTask,saveProject,
+      statusPillStyle,urgPillStyle,
+      exportData,clearData,
+      onDragStart,onDragMove,onDragEnd,onTouchStart,onTouchMove,
+    };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
